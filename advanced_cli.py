@@ -8,7 +8,6 @@ Advanced command-line interface for IT health diagnostics
 
 import argparse
 import sys
-import os
 from health_check import ITHealthCheck
 
 

@@ -419,13 +419,19 @@ class ITHealthCheck:
         """Extract default gateway address from ipconfig output"""
         try:
             if platform.system() == "Windows":
+                # Hide cmd window on Windows
+                startupinfo = subprocess.STARTUPINFO()
+                startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+                startupinfo.wShowWindow = subprocess.SW_HIDE
+                
                 result = subprocess.run(
                     ["ipconfig"],
                     capture_output=True,
                     text=True,
                     timeout=5,
                     encoding="utf-8",
-                    errors="ignore"
+                    errors="ignore",
+                    startupinfo=startupinfo
                 )
                 
                 for line in result.stdout.split('\n'):
@@ -441,13 +447,21 @@ class ITHealthCheck:
     def _ping_host(self, host: str, timeout: int = 2) -> bool:
         """Send ICMP ping to check if host is reachable"""
         try:
+            # Hide cmd window on Windows
+            startupinfo = None
+            if platform.system() == "Windows":
+                startupinfo = subprocess.STARTUPINFO()
+                startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+                startupinfo.wShowWindow = subprocess.SW_HIDE
+            
             if platform.system() == "Windows":
                 result = subprocess.run(
                     ["ping", "-n", "1", "-w", str(timeout*1000), host],
                     capture_output=True,
                     timeout=timeout + 1,
                     encoding="utf-8",
-                    errors="ignore"
+                    errors="ignore",
+                    startupinfo=startupinfo
                 )
             else:
                 result = subprocess.run(
@@ -455,7 +469,8 @@ class ITHealthCheck:
                     capture_output=True,
                     timeout=timeout + 1,
                     encoding="utf-8",
-                    errors="ignore"
+                    errors="ignore",
+                    startupinfo=startupinfo
                 )
             
             return result.returncode == 0

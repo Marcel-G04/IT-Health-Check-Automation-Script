@@ -125,80 +125,66 @@ class ITHealthCheckGUI:
     def _execute_check(self):
         """Run the health check"""
         try:
-            import os
-            # Set UTF-8 encoding for subprocess
-            env = os.environ.copy()
-            env["PYTHONIOENCODING"] = "utf-8"
-            
-            script_dir = os.path.dirname(os.path.abspath(__file__))
-            script_path = os.path.join(script_dir, "advanced_cli.py")
-            
-            if not os.path.exists(script_path):
-                self.log("Error: advanced_cli.py not found!")
-                return
-            
-            # Build command line arguments based on checkbox selections
-            args = [sys.executable, script_path]
-            
-            # Check options
-            if not self.full_check_var.get():
-                args.append("--skip-disk")
-                args.append("--skip-ram")
-                args.append("--skip-network")
-                args.append("--skip-processes")
-            
-            # Cleanup option
-            if not self.cleanup_var.get():
-                args.append("--no-cleanup")
-            
-            # Format options
-            json_enabled = self.json_var.get()
-            txt_enabled = self.txt_var.get()
-            
-            if json_enabled and txt_enabled:
-                args.extend(["--format", "all"])
-            elif json_enabled and not txt_enabled:
-                args.extend(["--format", "json"])
-            elif txt_enabled and not json_enabled:
-                args.extend(["--format", "txt"])
-            else:
-                # Both unchecked - do not save reports
-                args.extend(["--format", "none"])
+            import sys
+            import io
+            from contextlib import redirect_stdout, redirect_stderr
             
             self.log("Starting IT Health Check...\n")
             self.log("="*70)
             
-            result = subprocess.run(
-                args,
-                capture_output=True,
-                text=True,
-                timeout=300,
-                encoding="utf-8",
-                env=env
-            )
+            # Import and run directly in this process
+            from advanced_cli import run_cli
             
-            # Ensure stdout and stderr are strings, not None
-            output = result.stdout if result.stdout else ""
-            errors = result.stderr if result.stderr else ""
+            # Set sys.argv for run_cli()
+            sys.argv = ["IT-Health-Check"]
+            
+            if not self.full_check_var.get():
+                sys.argv.extend(["--skip-disk", "--skip-ram", "--skip-network", "--skip-processes"])
+            
+            if not self.cleanup_var.get():
+                sys.argv.append("--no-cleanup")
+            
+            json_enabled = self.json_var.get()
+            txt_enabled = self.txt_var.get()
+            
+            if json_enabled and txt_enabled:
+                sys.argv.extend(["--format", "all"])
+            elif json_enabled and not txt_enabled:
+                sys.argv.extend(["--format", "json"])
+            elif txt_enabled and not json_enabled:
+                sys.argv.extend(["--format", "txt"])
+            else:
+                sys.argv.extend(["--format", "none"])
+            
+            # Capture stdout while running
+            stdout_capture = io.StringIO()
+            stderr_capture = io.StringIO()
+            
+            with redirect_stdout(stdout_capture):
+                with redirect_stderr(stderr_capture):
+                    run_cli()
+            
+            # Display captured output
+            output = stdout_capture.getvalue()
+            errors = stderr_capture.getvalue()
             
             if output:
                 self.log(output)
             
-            if errors and "Exception" not in errors:
-                self.log(errors)
+            if errors:
+                self.log(f"\nStderr:\n{errors}")
             
             self.log("="*70)
             self.log("\nCheck completed!")
             
-            messagebox.showinfo("Success", "Health check completed successfully!")
-            
-        except subprocess.TimeoutExpired:
-            self.log("Error: Script timeout!")
-            messagebox.showerror("Error", "Script execution timeout")
         except Exception as e:
-            self.log(f"Error: {str(e)}")
-            messagebox.showerror("Error", f"Error: {str(e)}")
+            self.log(f"\n❌ ERROR: {str(e)}")
+            import traceback
+            self.log("\nTraceback:")
+            self.log(traceback.format_exc())
+        
         finally:
+            # Reset UI state
             self.running = False
             self.start_btn.config(state="normal")
             self.stop_btn.config(state="disabled")
