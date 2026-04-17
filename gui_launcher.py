@@ -95,7 +95,7 @@ class ITHealthCheckGUI:
         progress_frame = ttk.Frame(self.root)
         progress_frame.pack(fill="x", padx=10, pady=5)
         
-        self.progress = ttk.Progressbar(progress_frame, mode="indeterminate")
+        self.progress = ttk.Progressbar(progress_frame, mode="determinate", value=0)
         self.progress.pack(fill="x", side="left", expand=True, padx=(0, 10))
         
         self.status_label = ttk.Label(progress_frame, text="Gotowy", width=20)
@@ -116,7 +116,7 @@ class ITHealthCheckGUI:
         self.start_btn.config(state="disabled")
         self.stop_btn.config(state="normal")
         self.output.delete("1.0", "end")
-        self.progress.start()
+        self.progress['value'] = 0
         self.status_label.config(text="Running...")
         
         thread = threading.Thread(target=self._execute_check, daemon=True)
@@ -184,11 +184,14 @@ class ITHealthCheckGUI:
             self.log(traceback.format_exc())
         
         finally:
+            # Show full green bar
+            self.progress['value'] = 100
+            self.root.update()
+            
             # Reset UI state
             self.running = False
             self.start_btn.config(state="normal")
             self.stop_btn.config(state="disabled")
-            self.progress.stop()
             self.status_label.config(text="Ready")
     
     def stop_check(self):
@@ -198,6 +201,7 @@ class ITHealthCheckGUI:
         self.start_btn.config(state="normal")
         self.stop_btn.config(state="disabled")
         self.progress.stop()
+        self.progress['value'] = 0
         self.status_label.config(text="Stopped")
     
     def open_reports(self):
